@@ -1,0 +1,8 @@
+build/
+dist/
+java/
+playit.exe
+templates/
+*.spec
+*.pyc
+__pycache__/
