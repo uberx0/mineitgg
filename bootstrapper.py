@@ -66,11 +66,9 @@ class UpdateThread(QtCore.QThread):
     finished_signal = QtCore.Signal(bool, str)
 
     def run(self):
-        local_exe = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "MineItGG.exe")
-        
-        # Don't overwrite ourselves if bootstrapper is named MineItGG.exe
-        if os.path.basename(sys.argv[0]).lower() == "mineitgg.exe":
-            local_exe = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "MineItGG_main.exe")
+        app_data_dir = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'mineitgg')
+        os.makedirs(app_data_dir, exist_ok=True)
+        local_exe = os.path.join(app_data_dir, "MineItGG.exe")
 
         self.status_signal.emit("Checking for updates...")
         
