@@ -695,6 +695,8 @@ class SettingsDialog(QtWidgets.QDialog):
         self.profile_dir = os.path.join(PROFILES_DIR, profile_name)
         self.profile_mods_dir = os.path.join(self.profile_dir, 'mods')
         os.makedirs(self.profile_mods_dir, exist_ok=True)
+        self.profile_plugins_dir = os.path.join(self.profile_dir, 'plugins')
+        os.makedirs(self.profile_plugins_dir, exist_ok=True)
 
         self.setWindowTitle(f"Settings - {profile_name}")
         self.resize(620, 720)
@@ -954,6 +956,34 @@ class SettingsDialog(QtWidgets.QDialog):
         mods_buttons.addWidget(remove_mod_btn)
         tab_mods_layout.addLayout(mods_buttons)
 
+        # Tab 5: Plugin Loader (Preload Plugins per profile)
+        tab_plugins = QtWidgets.QWidget()
+        self.tabs.addTab(tab_plugins, "Profile Plugins")
+        tab_plugins_layout = QtWidgets.QVBoxLayout(tab_plugins)
+        
+        warning_lbl = QtWidgets.QLabel("⚠️ Warning: Make sure the plugins match your server core (e.g. Paper/Spigot)!")
+        warning_lbl.setStyleSheet("color: #f7768e; font-weight: bold;")
+        tab_plugins_layout.addWidget(warning_lbl)
+        
+        tab_plugins_layout.addWidget(QtWidgets.QLabel("Preloaded plugins (.jar) SPECIFIC to this profile:"))
+        
+        self.plugins_list_widget = QtWidgets.QListWidget()
+        tab_plugins_layout.addWidget(self.plugins_list_widget)
+        self.populate_profile_plugins()
+
+        plugins_buttons = QtWidgets.QHBoxLayout()
+        add_plugin_btn = QtWidgets.QPushButton("+ Add Plugin (.jar)")
+        add_plugin_btn.setObjectName("cyanBtn")
+        add_plugin_btn.clicked.connect(self.add_plugin_jar)
+        
+        remove_plugin_btn = QtWidgets.QPushButton("- Remove Plugin")
+        remove_plugin_btn.setObjectName("pinkBtn")
+        remove_plugin_btn.clicked.connect(self.remove_plugin_jar)
+
+        plugins_buttons.addWidget(add_plugin_btn)
+        plugins_buttons.addWidget(remove_plugin_btn)
+        tab_plugins_layout.addLayout(plugins_buttons)
+
         # Action Buttons (Save/Cancel)
         btn_layout = QtWidgets.QHBoxLayout()
         save_btn = QtWidgets.QPushButton("Save")
@@ -1050,6 +1080,31 @@ class SettingsDialog(QtWidgets.QDialog):
                 os.remove(file_path)
             self.populate_profile_mods()
 
+    def populate_profile_plugins(self):
+        self.plugins_list_widget.clear()
+        if os.path.exists(self.profile_plugins_dir):
+            for name in os.listdir(self.profile_plugins_dir):
+                if name.endswith('.jar'):
+                    self.plugins_list_widget.addItem(name)
+
+    def add_plugin_jar(self):
+        file_path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Select Plugin Jar", "", "Minecraft Plugin (*.jar)"
+        )
+        if file_path:
+            filename = os.path.basename(file_path)
+            shutil.copy2(file_path, os.path.join(self.profile_plugins_dir, filename))
+            self.populate_profile_plugins()
+
+    def remove_plugin_jar(self):
+        current_item = self.plugins_list_widget.currentItem()
+        if current_item:
+            filename = current_item.text()
+            file_path = os.path.join(self.profile_plugins_dir, filename)
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            self.populate_profile_plugins()
+
     def save_and_close(self):
         self.settings_data["server-jar"] = self.version_input.currentText()
         self.settings_data["motd"] = self.motd_input.text()
@@ -1126,6 +1181,11 @@ class LoadSaveDialog(QtWidgets.QDialog):
 
     def populate_saves(self):
         self.list_widget.clear()
+        
+        # Add default option at the very top
+        default_item = QtWidgets.QListWidgetItem("🌱 [ New / Default Server ]")
+        self.list_widget.addItem(default_item)
+        
         if os.path.exists(SAVES_DIR):
             for name in os.listdir(SAVES_DIR):
                 path = os.path.join(SAVES_DIR, name)
@@ -1135,7 +1195,11 @@ class LoadSaveDialog(QtWidgets.QDialog):
     def load_selected(self):
         current_item = self.list_widget.currentItem()
         if current_item:
-            self.selected_save = current_item.text()
+            text = current_item.text()
+            if text == "🌱 [ New / Default Server ]":
+                self.selected_save = None
+            else:
+                self.selected_save = text
             self.accept()
         else:
             QtWidgets.QMessageBox.warning(self, "Warning", "Select a save.")
@@ -1144,6 +1208,9 @@ class LoadSaveDialog(QtWidgets.QDialog):
         current_item = self.list_widget.currentItem()
         if current_item:
             name = current_item.text()
+            if name == "🌱 [ New / Default Server ]":
+                QtWidgets.QMessageBox.warning(self, "Warning", "Cannot delete the default server option.")
+                return
             reply = QtWidgets.QMessageBox.question(
                 self, "Confirm Delete",
                 f"Are you sure you want to permanently delete the save '{name}'?",
@@ -1568,9 +1635,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def open_load(self):
         diag = LoadSaveDialog(self)
         if diag.exec() == QtWidgets.QDialog.Accepted:
-            if diag.selected_save:
-                self.active_save = diag.selected_save
-                self.update_load_status_label()
+            self.active_save = diag.selected_save
+            self.update_load_status_label()
 
     def append_log(self, text):
         self.console_log.appendPlainText(text)
@@ -1625,6 +1691,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             shutil.copy2(s, d)
 
             if not self.active_save:
+                # Copy mods
                 mods_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'mods')
                 profile_mods_src = os.path.join(PROFILES_DIR, self.active_profile, 'mods')
                 if os.path.exists(profile_mods_src) and len(os.listdir(profile_mods_src)) > 0:
@@ -1633,6 +1700,16 @@ class MainWindow(QtWidgets.QMainWindow):
                     for item in os.listdir(profile_mods_src):
                         if item.endswith('.jar'):
                             shutil.copy2(os.path.join(profile_mods_src, item), os.path.join(mods_dest_dir, item))
+
+                # Copy plugins
+                plugins_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'plugins')
+                profile_plugins_src = os.path.join(PROFILES_DIR, self.active_profile, 'plugins')
+                if os.path.exists(profile_plugins_src) and len(os.listdir(profile_plugins_src)) > 0:
+                    os.makedirs(plugins_dest_dir, exist_ok=True)
+                    self.append_log(f"[MineItGG] Copying plugins from profile '{self.active_profile}'...")
+                    for item in os.listdir(profile_plugins_src):
+                        if item.endswith('.jar'):
+                            shutil.copy2(os.path.join(profile_plugins_src, item), os.path.join(plugins_dest_dir, item))
 
             self.write_properties()
 
