@@ -1690,26 +1690,25 @@ class MainWindow(QtWidgets.QMainWindow):
                         else:
                             shutil.copy2(s, d)
 
-            if not self.active_save:
-                # Copy mods
-                mods_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'mods')
-                profile_mods_src = os.path.join(PROFILES_DIR, self.active_profile, 'mods')
-                if os.path.exists(profile_mods_src) and len(os.listdir(profile_mods_src)) > 0:
-                    os.makedirs(mods_dest_dir, exist_ok=True)
-                    self.append_log(f"[MineItGG] Copying mods from profile '{self.active_profile}'...")
-                    for item in os.listdir(profile_mods_src):
-                        if item.endswith('.jar'):
-                            shutil.copy2(os.path.join(profile_mods_src, item), os.path.join(mods_dest_dir, item))
+            # Copy mods
+            mods_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'mods')
+            profile_mods_src = os.path.join(PROFILES_DIR, self.active_profile, 'mods')
+            if os.path.exists(profile_mods_src) and len(os.listdir(profile_mods_src)) > 0:
+                os.makedirs(mods_dest_dir, exist_ok=True)
+                self.append_log(f"[MineItGG] Copying mods from profile '{self.active_profile}'...")
+                for item in os.listdir(profile_mods_src):
+                    if item.endswith('.jar'):
+                        shutil.copy2(os.path.join(profile_mods_src, item), os.path.join(mods_dest_dir, item))
 
-                # Copy plugins
-                plugins_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'plugins')
-                profile_plugins_src = os.path.join(PROFILES_DIR, self.active_profile, 'plugins')
-                if os.path.exists(profile_plugins_src) and len(os.listdir(profile_plugins_src)) > 0:
-                    os.makedirs(plugins_dest_dir, exist_ok=True)
-                    self.append_log(f"[MineItGG] Copying plugins from profile '{self.active_profile}'...")
-                    for item in os.listdir(profile_plugins_src):
-                        if item.endswith('.jar'):
-                            shutil.copy2(os.path.join(profile_plugins_src, item), os.path.join(plugins_dest_dir, item))
+            # Copy plugins
+            plugins_dest_dir = os.path.join(ACTIVE_SERVER_DIR, 'plugins')
+            profile_plugins_src = os.path.join(PROFILES_DIR, self.active_profile, 'plugins')
+            if os.path.exists(profile_plugins_src) and len(os.listdir(profile_plugins_src)) > 0:
+                os.makedirs(plugins_dest_dir, exist_ok=True)
+                self.append_log(f"[MineItGG] Copying plugins from profile '{self.active_profile}'...")
+                for item in os.listdir(profile_plugins_src):
+                    if item.endswith('.jar'):
+                        shutil.copy2(os.path.join(profile_plugins_src, item), os.path.join(plugins_dest_dir, item))
 
             self.write_properties()
 
